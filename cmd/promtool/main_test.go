@@ -864,3 +864,32 @@ http_requests_total{code="200"} 2 1624528800.000
 		})
 	}
 }
+
+func TestCheckFileExistsRejectsDirectory(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	require.NoError(t, checkFileExists(""))
+	require.ErrorContains(t, checkFileExists(dir), "is a directory, not a file")
+	filename := filepath.Join(dir, "token")
+	require.Error(t, checkFileExists(filename))
+	require.NoError(t, os.WriteFile(filename, []byte("token"), 0o600))
+	require.NoError(t, checkFileExists(filename))
+}
+
+func TestCheckConfigCredentialsDirectory(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "token-dir"), 0o700))
+	filename := filepath.Join(dir, "prometheus.yml")
+	require.NoError(t, os.WriteFile(filename, []byte(`scrape_configs:
+- job_name: example
+  authorization:
+    credentials_file: token-dir
+  static_configs:
+  - targets: ['localhost:9090']
+`), 0o600))
+	_, _, err := checkConfig(false, filename, true)
+	require.NoError(t, err)
+	_, _, err = checkConfig(false, filename, false)
+	require.ErrorContains(t, err, "is a directory, not a file")
+}
