@@ -864,3 +864,30 @@ http_requests_total{code="200"} 2 1624528800.000
 		})
 	}
 }
+
+func TestCheckConfigMixedTLSCredentials(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		tls  string
+	}{
+		{name: "file certificate", tls: "    cert_file: credential.pem\n    key: inline-key\n"},
+		{name: "file key", tls: "    cert: inline-cert\n    key_file: credential.pem\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			filename := filepath.Join(dir, "prometheus.yml")
+			cfg := "scrape_configs:\n- job_name: example\n  tls_config:\n" + tc.tls +
+				"  static_configs:\n  - targets: ['localhost:9443']\n"
+			require.NoError(t, os.WriteFile(filename, []byte(cfg), 0o600))
+			_, _, err := checkConfig(false, filename, true)
+			require.NoError(t, err)
+			_, _, err = checkConfig(false, filename, false)
+			require.Error(t, err)
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "credential.pem"), nil, 0o600))
+			_, _, err = checkConfig(false, filename, false)
+			require.NoError(t, err)
+		})
+	}
+}
