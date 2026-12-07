@@ -683,6 +683,23 @@ func checkFileExists(fn string) error {
 	return err
 }
 
+// hasRuleGlobPattern distinguishes wildcard patterns from explicit paths.
+func hasRuleGlobPattern(pattern string) bool {
+	for i := 0; i < len(pattern); i++ {
+		switch pattern[i] {
+		case '\\':
+			// filepath.Match disables escaping on Windows, where backslash
+			// is a path separator.
+			if filepath.Separator != '\\' {
+				i++
+			}
+		case '*', '?', '[':
+			return true
+		}
+	}
+	return false
+}
+
 func checkConfig(agentMode bool, filename string, checkSyntaxOnly bool) ([]string, []*config.ScrapeConfig, error) {
 	fmt.Println("Checking", filename)
 
@@ -699,7 +716,7 @@ func checkConfig(agentMode bool, filename string, checkSyntaxOnly bool) ([]strin
 				return nil, nil, err
 			}
 			// If an explicit file was given, error if it is not accessible.
-			if !strings.Contains(rf, "*") {
+			if !hasRuleGlobPattern(rf) {
 				if len(rfs) == 0 {
 					return nil, nil, fmt.Errorf("%q does not point to an existing file", rf)
 				}
