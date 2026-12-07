@@ -1,0 +1,20 @@
+groups:
+  - name: agent-runtime-slo
+    interval: 1m
+    rules:
+      - record: agent:tool_calls:rate5m
+        expr: sum by (service) (rate(agent_tool_calls_total[5m]))
+      - record: agent:tool_errors:ratio5m
+        expr: |
+          (
+            (sum by (service) (rate(agent_tool_calls_total{outcome="error"}[5m]))
+              or on (service) (0 * agent:tool_calls:rate5m))
+            / agent:tool_calls:rate5m
+          ) and on (service) (agent:tool_calls:rate5m > 0)
+      - alert: AgentToolErrorRatioHigh
+        expr: (agent:tool_errors:ratio5m > 0.05) and on (service) (agent:tool_calls:rate5m >= 1)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Agent tool error ratio high for {{ $labels.service }}"

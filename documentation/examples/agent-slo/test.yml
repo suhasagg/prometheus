@@ -1,0 +1,37 @@
+rule_files:
+  - rules.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'agent_tool_calls_total{service="bad",outcome="ok"}'
+        values: '0+540x20'
+      - series: 'agent_tool_calls_total{service="bad",outcome="error"}'
+        values: '0+60x20'
+      - series: 'agent_tool_calls_total{service="healthy",outcome="ok"}'
+        values: '0+600x20'
+      - series: 'agent_tool_calls_total{service="idle",outcome="ok"}'
+        values: '0+0x20'
+      - series: 'agent_tool_calls_total{service="low",outcome="error"}'
+        values: '0+6x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AgentToolErrorRatioHigh
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: AgentToolErrorRatioHigh
+        exp_alerts:
+          - exp_labels:
+              service: bad
+              severity: warning
+            exp_annotations:
+              summary: Agent tool error ratio high for bad
+    promql_expr_test:
+      - expr: 'agent:tool_errors:ratio5m{service="healthy"}'
+        eval_time: 20m
+        exp_samples:
+          - labels: 'agent:tool_errors:ratio5m{service="healthy"}'
+            value: 0
+      - expr: 'agent:tool_errors:ratio5m{service="idle"}'
+        eval_time: 20m
+        exp_samples: []
