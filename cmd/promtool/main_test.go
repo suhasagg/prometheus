@@ -864,3 +864,46 @@ http_requests_total{code="200"} 2 1624528800.000
 		})
 	}
 }
+
+func TestCheckConfigUnmatchedRuleGlobs(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		pattern string
+		wantErr bool
+	}{
+		{pattern: "rules/*.yml"},
+		{pattern: "rules/rule?.yml"},
+		{pattern: "rules/rule[12].yml"},
+		{pattern: "rules/missing.yml", wantErr: true},
+	} {
+		t.Run(tc.pattern, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			require.NoError(t, os.Mkdir(filepath.Join(dir, "rules"), 0o700))
+			filename := filepath.Join(dir, "prometheus.yml")
+			cfg := fmt.Sprintf("rule_files:\n- '%s'\n", tc.pattern)
+			require.NoError(t, os.WriteFile(filename, []byte(cfg), 0o600))
+			_, _, err := checkConfig(false, filename, true)
+			require.NoError(t, err)
+			files, _, err := checkConfig(false, filename, false)
+			if tc.wantErr {
+				require.ErrorContains(t, err, "does not point to an existing file")
+			} else {
+				require.NoError(t, err)
+				require.Empty(t, files)
+			}
+		})
+	}
+}
+
+func TestHasRuleGlobPatternEscapes(t *testing.T) {
+	t.Parallel()
+	require.True(t, hasRuleGlobPattern("rules/rule?.yml"))
+	require.True(t, hasRuleGlobPattern("rules/[12].yml"))
+	require.False(t, hasRuleGlobPattern("rules/literal.yml"))
+	if runtime.GOOS != "windows" {
+		require.False(t, hasRuleGlobPattern("rules/rule\\?.yml"))
+		require.False(t, hasRuleGlobPattern("rules/rule\\*.yml"))
+		require.True(t, hasRuleGlobPattern("rules/rule\\?*.yml"))
+	}
+}
