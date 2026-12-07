@@ -1,0 +1,4 @@
+# Generated PromQL structural preflight
+ValidateAgentQuery lets an external incident-response agent reject malformed or structurally expensive-looking expressions before sending queries to Prometheus. Configure positive MaxBytes, MaxNodes and MaxRange. The parser uses default feature options. All subqueries and dynamic matrix range expressions are denied; fixed range selectors must be within the configured maximum. AST counting includes all visited nodes.
+This is not a security boundary or an execution-cost estimator. Small expressions can match millions of series or query long offsets; apply server sample, concurrency and time limits, tenant authorization, rate limits and result limits independently. The parser itself runs before the node limit is checked, so enforce a conservative byte bound. No existing parser behavior is modified.
+Test: go test ./promql/parser -run TestValidateAgentQuery
